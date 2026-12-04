@@ -1148,6 +1148,7 @@ spec:
 mod tests {
     use std::str::FromStr;
 
+    use rstest::*;
     use stackable_operator::v2::types::operator::RoleGroupName;
 
     use super::{
@@ -1308,15 +1309,22 @@ mod tests {
 
     /// An invalid `containerdebug` config fails the validation, naming the role and the role
     /// group.
-    #[test]
-    fn zero_containerdebug_interval_fails_validation() {
+    #[rstest]
+    #[case("brokers", "broker")]
+    #[case("coordinators", "coordinator")]
+    #[case("historicals", "historical")]
+    #[case("middleManagers", "middlemanager")]
+    #[case("routers", "router")]
+    fn zero_containerdebug_interval_fails_validation(#[case] role_key: &str, #[case] role: &str) {
         let yaml = MINIMAL_DRUID_YAML.replace(
-            "  historicals:\n    roleGroups:",
-            "  historicals:\n    config:\n      containerdebug:\n        interval: 0s\n    roleGroups:",
+            &format!("  {role_key}:\n    roleGroups:"),
+            &format!(
+                "  {role_key}:\n    config:\n      containerdebug:\n        interval: 0s\n    roleGroups:"
+            ),
         );
         assert_ne!(
             yaml, MINIMAL_DRUID_YAML,
-            "the historicals are in the fixture"
+            "the {role_key} are in the fixture"
         );
 
         let Err(error) = validate(
@@ -1336,8 +1344,8 @@ mod tests {
         assert_eq!(
             chain,
             [
-                "invalid containerdebug configuration for historical role group \"default\"",
-                "the containerdebug interval must not be zero",
+                format!("invalid containerdebug configuration for {role} role group \"default\""),
+                "the containerdebug interval must not be zero".to_owned(),
             ]
         );
     }
