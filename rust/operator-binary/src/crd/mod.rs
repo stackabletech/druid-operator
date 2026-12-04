@@ -19,11 +19,7 @@ use stackable_operator::{
     deep_merger::ObjectOverrides,
     k8s_openapi::api::core::v1::Volume,
     kube::CustomResource,
-    product_logging::{
-        self,
-        framework::{create_vector_shutdown_file_command, remove_vector_shutdown_file_command},
-        spec::Logging,
-    },
+    product_logging::{self, framework::manage_vector_shutdown_file_command, spec::Logging},
     role_utils::GenericRoleConfig,
     schemars::{self, JsonSchema},
     shared::time::Duration,
@@ -491,21 +487,18 @@ impl DruidRole {
         // We need to store the druid process PID for the graceful shutdown lifecycle pre stop hook.
         formatdoc! {"
             {COMMON_BASH_TRAP_FUNCTIONS}
-            {remove_vector_shutdown_file_command}
+            {manage_vector_shutdown_file_command}
             prepare_signal_handlers
             mkdir --parents \"${file_log_directory}\" || true
             containerdebug --output={STACKABLE_LOG_DIR}/containerdebug-state.json --loop &
             /stackable/druid/bin/run-druid {process_name} {RW_CONFIG_DIRECTORY} &
             echo \"$!\" >> /tmp/DRUID_PID
             wait_for_termination $(cat /tmp/DRUID_PID)
-            {create_vector_shutdown_file_command}
             ",
                 process_name = self.get_process_name(),
         file_log_directory = FILE_LOG_DIRECTORY.as_ref(),
-        remove_vector_shutdown_file_command =
-            remove_vector_shutdown_file_command(STACKABLE_LOG_DIR),
-        create_vector_shutdown_file_command =
-            create_vector_shutdown_file_command(STACKABLE_LOG_DIR),
+        manage_vector_shutdown_file_command =
+            manage_vector_shutdown_file_command(STACKABLE_LOG_DIR),
         }
     }
 }
