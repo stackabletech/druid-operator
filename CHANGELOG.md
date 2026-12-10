@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Add the `config.containerdebug` field to roles and role groups ([#907]).
+
 ### Changed
 
 - Bump `stackable-operator` to 0.123.0 ([#908]).
@@ -23,6 +27,8 @@ All notable changes to this project will be documented in this file.
   is now rejected with a reconciliation error ([#908]).
 
 [#908]: https://github.com/stackabletech/druid-operator/pull/908
+
+[#907]: https://github.com/stackabletech/druid-operator/pull/907
 
 ## [26.11.0] - 2026-11-20
 
