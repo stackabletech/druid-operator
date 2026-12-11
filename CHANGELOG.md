@@ -8,7 +8,28 @@ All notable changes to this project will be documented in this file.
 
 - Add the `config.containerdebug` field to roles and role groups ([#907]).
 
+### Changed
+
+- Bump `stackable-operator` to 0.124.0 ([#908]).
+- All containers the operator creates now set `allowPrivilegeEscalation: false` and drop all
+  capabilities, so product Pods meet the `restricted` Pod Security Standard ([#908]).
+
+### Fixed
+
+- Fresh clusters created with `clusterOperation.reconciliationPaused` set to `true` no longer put
+  the operator into an endless reconciliation loop ([#908]).
+- The Druid container now reports the exit status of the Druid process. Previously the status was
+  discarded and the container always exited `0`, so a crashed Druid was reported to Kubernetes as a
+  clean exit. A container terminated by `SIGTERM` on Pod deletion now reports `143`, which `kubectl`
+  shows as `Reason: Error` ([#908]).
+- A `DruidCluster` with a non-ASCII `spec.image.productVersion` or custom image tag no longer
+  crashes the operator. Resolving the product image panicked when it truncated the version label
+  at a byte inside a multi-byte character, which put the operator into `CrashLoopBackOff` and
+  stopped the reconciliation of every Druid cluster until the object was deleted. The object
+  is now rejected with a reconciliation error ([#908]).
+
 [#907]: https://github.com/stackabletech/druid-operator/pull/907
+[#908]: https://github.com/stackabletech/druid-operator/pull/908
 
 ## [26.11.0] - 2026-11-20
 
