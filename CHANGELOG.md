@@ -28,9 +28,8 @@ All notable changes to this project will be documented in this file.
   stopped the reconciliation of every Druid cluster until the object was deleted. The object
   is now rejected with a reconciliation error ([#908]).
 
-[#908]: https://github.com/stackabletech/druid-operator/pull/908
-
 [#907]: https://github.com/stackabletech/druid-operator/pull/907
+[#908]: https://github.com/stackabletech/druid-operator/pull/908
 
 ## [26.11.0] - 2026-11-20
 
