@@ -10134,7 +10134,7 @@ rec {
       };
       "stackable-druid-operator" = rec {
         crateName = "stackable-druid-operator";
-        version = "26.7.0";
+        version = "26.7.1";
         edition = "2024";
         crateBin = [
           {
