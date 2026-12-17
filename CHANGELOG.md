@@ -4,7 +4,115 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Add the `config.containerdebug` field to roles and role groups ([#907]).
+
+### Changed
+
+- Bump `stackable-operator` to 0.124.0 ([#908]).
+- All containers the operator creates now set `allowPrivilegeEscalation: false` and drop all
+  capabilities, so product Pods meet the `restricted` Pod Security Standard ([#908]).
+
+### Fixed
+
+- Fresh clusters created with `clusterOperation.reconciliationPaused` set to `true` no longer put
+  the operator into an endless reconciliation loop ([#908]).
+- The Druid container now reports the exit status of the Druid process. Previously the status was
+  discarded and the container always exited `0`, so a crashed Druid was reported to Kubernetes as a
+  clean exit. A container terminated by `SIGTERM` on Pod deletion now reports `143`, which `kubectl`
+  shows as `Reason: Error` ([#908]).
+- A `DruidCluster` with a non-ASCII `spec.image.productVersion` or custom image tag no longer
+  crashes the operator. Resolving the product image panicked when it truncated the version label
+  at a byte inside a multi-byte character, which put the operator into `CrashLoopBackOff` and
+  stopped the reconciliation of every Druid cluster until the object was deleted. The object
+  is now rejected with a reconciliation error ([#908]).
+
+[#907]: https://github.com/stackabletech/druid-operator/pull/907
+[#908]: https://github.com/stackabletech/druid-operator/pull/908
+
 ## [26.7.1] - 2026-12-16
+
+This release only contains dependency updates.
+
+## [26.11.0] - 2026-11-20
+
+## [26.11.0-rc1] - 2026-11-19
+
+### Added
+
+- Support floating tags for product images via the new `spec.image.stackableVersionPolicy` field
+  ([#876]).
+- Add `/ready` endpoint to the operator Deployment, which reports the CRD installation status ([#880]).
+- The logs of the `containerdebug` process are now collected by the Vector agent and forwarded to
+  the Vector aggregator ([#894]).
+
+### Changed
+
+- BREAKING: `spec.image.stackableVersion` must now be a full, valid semver version, e.g. `26.7.1`.
+  Abbreviated values such as `26.7` are no longer accepted ([#876]).
+- BREAKING: `spec.image.pullPolicy` now defaults to `IfNotPresent` for non-floating tags instead of
+  always defaulting to `Always` ([#876]).
+- Internal operator refactoring: introduce a build() step in the reconciler that
+  assembles all relevant Kubernetes resources before anything is applied ([#841]).
+- The RBAC ServiceAccount and RoleBinding are now built with the operator-rs `v2::rbac`
+  functions and carry the full set of recommended labels ([#846]).
+- Bump stackable-operator to 0.121.0 ([#855], [#865], [#876], [#880], [#888]).
+- The reconciler now applies resources and derives the cluster status in discrete
+  apply and update_status steps ([#856]).
+- All product containers now run with `securityContext.runAsNonRoot` set to `true` to improve security ([#860]).
+- `envOverrides` names are now validated by the shared `EnvVarName` type rather than by
+  operator-specific validation code ([#865]).
+- Environment variable overrides (`envOverrides`) are now applied after all environment
+  variables set by the operator. In particular, `CONTAINERDEBUG_LOG_DIRECTORY` and the
+  authentication-related environment variables can now be overridden, whereas previously the
+  operator's values always took precedence ([#865]).
+- Remove the `app.kubernetes.io/component` and `app.kubernetes.io/role-group` labels from the
+  resources they don't apply to ([#865], [#892]).
+- Make operations infallible where dependent on static inputs ([#869], [#874]).
+- Internal operator refactoring: build each role group through per-role modules (brokers,
+  coordinators, historicals, middle managers, routers) and a shared role group builder, with
+  each role's configuration held in typed fields of the validated cluster ([#887]).
+- Support Vector 0.58.0 ([#885], [#889]).
+- Replace the unmaintained `serde_yaml` with `yaml_serde` ([#888]).
+- All pods now set `securityContext.seccompProfile.type` to `RuntimeDefault` ([#888]).
+- The operator Deployment runs with a restricted security context and a read-only root filesystem, so it can be deployed into namespaces that enforce the `restricted` Pod Security Standard ([#891]).
+
+### Fixed
+
+- Fix a longstanding problem of including empty `categories`, `shortNames` and `additionalPrinterColumns` in the CRDs,
+  which could cause problems with GitOps tools (e.g. ArgoCD) reporting a diff in the custom resources.
+  See [our internal issue](https://github.com/stackabletech/hdfs-operator/issues/626) and [the fix](https://github.com/kube-rs/kube/pull/2042) for details ([#860]).
+- The operator now watches all resources that it creates and early-exits the reconcile action when the
+  cluster is marked for deletion ([#867]).
+- The `containerdebug` process writes its log file again. The operator set
+  `CONTAINERDEBUG_LOG_DIRECTORY`, which containerdebug stopped reading in its version 0.2.0 when it
+  moved to `stackable-telemetry`; the directory is now set via `FILE_LOG_DIRECTORY`. The file is
+  rotated hourly and at most two files are kept, because rotation is opt-in ([#894]).
+
+### Remove
+
+- Remove `30.0.1`, `35.0.1` ([#879]).
+
+[#841]: https://github.com/stackabletech/druid-operator/pull/841
+[#846]: https://github.com/stackabletech/druid-operator/pull/846
+[#855]: https://github.com/stackabletech/druid-operator/pull/855
+[#856]: https://github.com/stackabletech/druid-operator/pull/856
+[#860]: https://github.com/stackabletech/druid-operator/pull/860
+[#865]: https://github.com/stackabletech/druid-operator/pull/865
+[#867]: https://github.com/stackabletech/druid-operator/pull/867
+[#869]: https://github.com/stackabletech/druid-operator/pull/869
+[#874]: https://github.com/stackabletech/druid-operator/pull/874
+[#876]: https://github.com/stackabletech/druid-operator/pull/876
+[#879]: https://github.com/stackabletech/druid-operator/pull/879
+[#880]: https://github.com/stackabletech/druid-operator/pull/880
+[#885]: https://github.com/stackabletech/druid-operator/pull/885
+[#887]: https://github.com/stackabletech/druid-operator/pull/887
+[#888]: https://github.com/stackabletech/druid-operator/pull/888
+[#889]: https://github.com/stackabletech/druid-operator/pull/889
+[#891]: https://github.com/stackabletech/druid-operator/pull/891
+[#892]: https://github.com/stackabletech/druid-operator/pull/892
+[#894]: https://github.com/stackabletech/druid-operator/pull/894
 
 ## [26.7.0] - 2026-07-21
 
