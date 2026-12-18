@@ -40,7 +40,7 @@ All notable changes to this project will be documented in this file.
 
 [#907]: https://github.com/stackabletech/druid-operator/pull/907
 [#908]: https://github.com/stackabletech/druid-operator/pull/908
-[#910]: https://github.com/stackabletech/druid-operator/pull/XXXX
+[#910]: https://github.com/stackabletech/druid-operator/pull/910
 
 ## [26.11.0] - 2026-11-20
 
