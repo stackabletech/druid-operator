@@ -1,0 +1,11 @@
+---
+apiVersion: druid.stackable.tech/v1alpha1
+kind: DruidCluster
+metadata:
+  name: derby-druid
+spec:
+  clusterConfig:
+    authentication: []
+  clusterOperation:
+    stopped: false
+    reconciliationPaused: false

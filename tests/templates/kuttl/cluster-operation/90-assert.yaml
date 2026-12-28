@@ -1,0 +1,28 @@
+---
+# The status must show that the spec is applied once it can be reconciled again.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+metadata:
+  name: fix-reconciliation
+timeout: 600
+resourceRefs:
+  - apiVersion: druid.stackable.tech/v1alpha1
+    kind: DruidCluster
+    name: derby-druid
+    ref: druid
+assertAll:
+  - celExpr: druid.status.observedGeneration == druid.metadata.generation
+  - celExpr: druid.status.reconciledByOperatorVersion != ""
+---
+apiVersion: druid.stackable.tech/v1alpha1
+kind: DruidCluster
+metadata:
+  name: derby-druid
+status:
+  conditions:
+    - type: Available
+      status: "True"
+    - type: ReconciliationPaused
+      status: "False"
+    - type: Stopped
+      status: "False"

@@ -28,7 +28,10 @@ use stackable_operator::{
 use strum::{EnumDiscriminants, IntoStaticStr};
 
 use crate::{
-    controller::{apply::Applier, update_status::update_status},
+    controller::{
+        apply::Applier,
+        update_status::{update_status, update_status_after_error},
+    },
     crd::{APP_NAME, DRUID_OPERATOR_NAME, v1alpha1},
 };
 
@@ -122,40 +125,55 @@ pub async fn reconcile_druid(
         return Ok(Action::await_change());
     }
 
-    let druid = druid
-        .0
-        .as_ref()
-        .map_err(error_boundary::InvalidObject::clone)
-        .context(InvalidDruidClusterSnafu)?;
-
     let client = &ctx.client;
 
-    let dereferenced_objects = dereference::dereference(client, druid)
-        .await
-        .context(DereferenceSnafu)?;
+    // The steps which can fail are run in a block, so that `?` leaves only the block and the
+    // status is still updated afterwards.
+    let result: Result<(&v1alpha1::DruidCluster, KubernetesResources<Applied>)> = async {
+        let druid = druid
+            .0
+            .as_ref()
+            .map_err(error_boundary::InvalidObject::clone)
+            .context(InvalidDruidClusterSnafu)?;
 
-    let validated_cluster =
-        validate::validate(druid, &dereferenced_objects, &ctx.operator_environment)
-            .context(ValidateClusterSnafu)?;
+        let dereferenced_objects = dereference::dereference(client, druid)
+            .await
+            .context(DereferenceSnafu)?;
 
-    let resources = build::build(&validated_cluster).context(BuildResourcesSnafu)?;
+        let validated_cluster =
+            validate::validate(druid, &dereferenced_objects, &ctx.operator_environment)
+                .context(ValidateClusterSnafu)?;
 
-    // Temporary migration step; remove together with the [`migrate`] module.
-    migrate::delete_immutable_internal_secret(client, &validated_cluster)
-        .await
-        .context(MigrateInternalSecretSnafu)?;
+        let resources = build::build(&validated_cluster).context(BuildResourcesSnafu)?;
 
-    let applier = Applier::new(
-        client,
-        &validated_cluster,
-        ClusterResourceApplyStrategy::from(&druid.spec.cluster_operation),
-        &druid.spec.object_overrides,
-    );
+        // Temporary migration step; remove together with the [`migrate`] module.
+        migrate::delete_immutable_internal_secret(client, &validated_cluster)
+            .await
+            .context(MigrateInternalSecretSnafu)?;
 
-    let applied = applier
-        .apply(resources)
-        .await
-        .context(ApplyResourcesSnafu)?;
+        let applier = Applier::new(
+            client,
+            &validated_cluster,
+            ClusterResourceApplyStrategy::from(&druid.spec.cluster_operation),
+            &druid.spec.object_overrides,
+        );
+
+        let applied = applier
+            .apply(resources)
+            .await
+            .context(ApplyResourcesSnafu)?;
+
+        Ok((druid, applied))
+    }
+    .await;
+
+    let (druid, applied) = match result {
+        Ok((druid, applied)) => (druid, applied),
+        Err(error) => {
+            update_status_after_error(client, &druid).await;
+            return Err(error);
+        }
+    };
 
     update_status(client, druid, &applied)
         .await
